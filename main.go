@@ -9,6 +9,7 @@ import (
 	"log"
 	"os"
 	"os/exec"
+	"runtime/debug"
 	"syscall"
 
 	"github.com/fgm/envrun/env"
@@ -20,7 +21,7 @@ import (
 // It resolves nothing and opens nothing: finding the file is env.Load's job,
 // and -f names the one candidate it is to consider.
 //
-// stdW is used by -h, errW by the error paths.
+// stdW is used by -h and -version, errW by the error paths.
 func parseArgs(args []string, stdW, errW io.Writer) (string, []string, error) {
 	if len(args) < 2 {
 		return "", nil, errors.New("need at least a command to run")
@@ -41,13 +42,15 @@ func parseArgs(args []string, stdW, errW io.Writer) (string, []string, error) {
 	// for both a help request and a parse failure - and those need different ones.
 	showHelp := fs.Bool("h", false, "Print this message on standard output and exit")
 	fs.BoolVar(showHelp, "help", false, "Alias for -h")
+	showVersion := fs.Bool("version", false, "Print the module version on standard output and exit")
 
 	// Prepend to flag's own rendering rather than replacing it:
 	// PrintDefaults cannot know about the command and arguments.
 	fs.Usage = func() {
 		fmt.Fprint(fs.Output(),
 			"Usage: envrun [-f file] command [argument ...]\n"+
-				"       envrun -h\n\nThe flags are:\n")
+				"       envrun -h\n"+
+				"       envrun -version\n\nThe flags are:\n")
 		fs.PrintDefaults()
 	}
 
@@ -72,12 +75,26 @@ func parseArgs(args []string, stdW, errW io.Writer) (string, []string, error) {
 		fs.Usage()
 		return "", nil, flag.ErrHelp
 	}
+	if *showVersion {
+		fmt.Fprintln(stdW, moduleVersion(debug.ReadBuildInfo()))
+		return "", nil, errVersion
+	}
 
 	if len(fs.Args()) == 0 {
 		return "", nil, errors.New("no command to run")
 	}
 	return *inName, fs.Args(), nil
 }
+
+// Report the same module version as go version -m, including any +dirty suffix.
+func moduleVersion(info *debug.BuildInfo, ok bool) string {
+	if !ok || info.Main.Version == "" {
+		return "(devel)"
+	}
+	return info.Main.Version
+}
+
+var errVersion = errors.New("version printed")
 
 // errReported marks a failure whose message has already reached the caller,
 // so realMain returns its status without saying it a second time.
@@ -166,8 +183,8 @@ func reportNotes(notes []env.Note) {
 func realMain(args []string) int {
 	path, toRun, err := parseArgs(args, os.Stdout, os.Stderr)
 	switch {
-	// Help is not a failure: it wrote what was asked for and nothing ran.
-	case errors.Is(err, flag.ErrHelp):
+	// The requested information has been printed and nothing ran.
+	case errors.Is(err, flag.ErrHelp), errors.Is(err, errVersion):
 		return 0
 	case errors.Is(err, errReported):
 		return ExitEnvrun

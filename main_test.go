@@ -12,6 +12,7 @@ import (
 	"os/exec"
 	"path/filepath"
 	"runtime"
+	"runtime/debug"
 	"slices"
 	"strconv"
 	"strings"
@@ -338,7 +339,8 @@ func TestRealMainNeedsSomethingToRun(t *testing.T) {
 // the stream it reaches on a real command line is what the subprocess case below proves.
 func TestHelpWritesUsage(t *testing.T) {
 	var out bytes.Buffer
-	_, _, err := parseArgs([]string{env.AppName, "-h"}, &out, io.Discard)
+	// Help takes precedence even when -version appears first.
+	_, _, err := parseArgs([]string{env.AppName, "-version", "-h"}, &out, io.Discard)
 	if !errors.Is(err, flag.ErrHelp) {
 		t.Errorf("parseArgs() error = %v, expected it to wrap flag.ErrHelp", err)
 	}
@@ -347,6 +349,7 @@ func TestHelpWritesUsage(t *testing.T) {
 	// nothing of the operand; the flag lines are the half it does.
 	for _, want := range []string{
 		"Usage: envrun [-f file] command [argument ...]",
+		"envrun -version",
 		"-f string",
 		"-help",
 	} {
@@ -397,41 +400,80 @@ func TestRejectedFlagIsReportedOnce(t *testing.T) {
 	}
 }
 
-// TestHelpIsNotAFailure covers the whole of issue #46's first half:
-// help goes to standard output, reports 0, and says nothing on standard error.
+func TestModuleVersion(t *testing.T) {
+	info := &debug.BuildInfo{Main: debug.Module{Version: "v0.2.1+dirty"}}
+	if got := moduleVersion(info, true); got != "v0.2.1+dirty" {
+		t.Errorf("module version = %q, expected v0.2.1+dirty", got)
+	}
+	if got := moduleVersion(&debug.BuildInfo{}, true); got != "(devel)" {
+		t.Errorf("empty module version = %q, expected (devel)", got)
+	}
+	if got := moduleVersion(nil, false); got != "(devel)" {
+		t.Errorf("missing build information = %q, expected (devel)", got)
+	}
+}
+
+func TestVersionBeforeAndAfterTheCommand(t *testing.T) {
+	var out bytes.Buffer
+	_, _, err := parseArgs([]string{env.AppName, "-version"}, &out, io.Discard)
+	if !errors.Is(err, errVersion) {
+		t.Errorf("parseArgs() error = %v, expected errVersion", err)
+	}
+	if want := moduleVersion(debug.ReadBuildInfo()) + "\n"; out.String() != want {
+		t.Errorf("version output = %q, expected %q", out.String(), want)
+	}
+
+	out.Reset()
+	want := []string{"tool", "-version"}
+	_, got, err := parseArgs(append([]string{env.AppName}, want...), &out, io.Discard)
+	if err != nil || !slices.Equal(got, want) || out.Len() != 0 {
+		t.Errorf("command = %q, error = %v, output = %q", got, err, out.String())
+	}
+}
+
+// TestInformationalFlags covers issues #46 and #54. Help and version output
+// go to standard output, report 0, and say nothing on standard error.
 //
 // A subprocess, because the streams are the point:
 // in process the writer is a parameter and proves nothing about os.Stdout.
 // The working directory has no .env, which a missing one being fatal since #45
 // turns into a real assertion: an exclusive flag reaches neither the operand
 // check nor env.Load.
-func TestHelpIsNotAFailure(t *testing.T) {
+func TestInformationalFlags(t *testing.T) {
 	exe, err := os.Executable()
 	if err != nil {
 		t.Fatalf("locating the test binary: %v", err)
 	}
 
 	tests := []struct {
-		name string
-		flag string
+		args    []string
+		version bool
 	}{
-		{name: "-h", flag: "-h"},
-		{name: "-help", flag: "-help"},
-		{name: "--help", flag: "--help"},
+		{args: []string{"-h"}},
+		{args: []string{"-help"}},
+		{args: []string{"--help"}},
+		{args: []string{"-version"}, version: true},
+		{args: []string{"--version"}, version: true},
+		{args: []string{"-f", "missing.env", "-version", "unused"}, version: true},
 	}
 
 	for _, test := range tests {
-		t.Run(test.name, func(t *testing.T) {
-			cmd := exec.Command(exe, test.flag)
+		t.Run(strings.Join(test.args, " "), func(t *testing.T) {
+			cmd := exec.Command(exe, test.args...)
 			cmd.Env = append(os.Environ(), mainVar+"=1")
 			cmd.Dir = t.TempDir()
 
 			var stdout, stderr bytes.Buffer
 			cmd.Stdout, cmd.Stderr = &stdout, &stderr
 			if err := cmd.Run(); err != nil {
-				t.Errorf("envrun %s = %v, expected it to succeed", test.flag, err)
+				t.Errorf("envrun %v = %v, expected it to succeed", test.args, err)
 			}
-			if !strings.Contains(stdout.String(), "Usage: envrun") {
+			if test.version {
+				want := moduleVersion(debug.ReadBuildInfo()) + "\n"
+				if got := stdout.String(); got != want {
+					t.Errorf("standard output = %q, expected %q", got, want)
+				}
+			} else if !strings.Contains(stdout.String(), "Usage: envrun") {
 				t.Errorf("standard output carries no usage: %q", stdout.String())
 			}
 			if stderr.Len() != 0 {

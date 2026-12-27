@@ -71,6 +71,9 @@ The format, and what it refuses to carry, is in
 
 In a clone, `make build` writes the binary to `bin/envrun`.
 
+Run `envrun -version` to print the embedded module version, even without Go installed.
+It prints `(devel)` if the binary has no module version.
+
 `make demo` builds a file from the parsing fixtures in `env/testdata/` and runs `env` against it.
 Those fixtures are what the test suite asserts against,
 so the demo cannot drift from the documented behaviour.
@@ -78,8 +81,8 @@ so the demo cannot drift from the documented behaviour.
 ## Exit status
 
 The command reports for itself.
-Apart from `-h`, which prints usage on standard output and exits `0`,
-`envrun` has statuses only for its own failures, before the command starts,
+`-h` and `-version` print to standard output and exit `0` without reading a file or running a command.
+Otherwise `envrun` has statuses only for its own failures, before the command starts,
 following the convention of coreutils `env`, `timeout` and `nohup`:
 
 - `125`: `envrun` itself failed - the environment file could not be read,
@@ -90,7 +93,7 @@ following the convention of coreutils `env`, `timeout` and `nohup`:
 A command exiting `125` itself is indistinguishable by status alone,
 so standard error carries the answer:
 every failure of `envrun`'s own is prefixed `envrun failed:`.
-A `0` from `-h` carries no such line, having failed at nothing.
+A `0` from `-h` or `-version` carries no such line.
 The rest, and the Windows divergence, is in
 [Exit status and platform scope](docs/exit-status.md).
 

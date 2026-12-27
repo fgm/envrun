@@ -5,6 +5,7 @@
 //
 //	envrun [-f file] command [argument ...]
 //	envrun -h
+//	envrun -version
 //
 // The flags are:
 //
@@ -16,6 +17,9 @@
 //
 //	-h, -help
 //		Print the usage message on standard output and exit 0,
+//		without reading the environment or running a command.
+//	-version
+//		Print the embedded module version on standard output and exit 0,
 //		without reading the environment or running a command.
 //
 // The file is read, never sourced - no expansion and no execution - so a value
