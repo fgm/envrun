@@ -75,6 +75,24 @@ In a clone, `make build` writes the binary to `bin/envrun`.
 Those fixtures are what the test suite asserts against,
 so the demo cannot drift from the documented behaviour.
 
+### Shell alternatives
+
+For a value written directly in a shell command, `env 'GREETING=hello world' foo`
+sets it for `foo` and leaves the caller's environment alone.
+
+With `env $(cat .env | xargs) foo` or `export $(cat .env | xargs)`, `xargs`
+interprets quotes and backslashes, and the shell splits the resulting output
+into words. A line such as `GREETING=hello world` becomes two arguments, and a
+line beginning with `#` is treated as input rather than a dotenv comment.
+`export` also changes the environment of the current shell and its later
+commands. `env` affects only the command it starts, and its assignment arguments
+override inherited variables.
+
+`envrun foo` reads one assignment per line, skips comment lines, and passes
+`hello world` as the value of `GREETING`. If the caller already exported
+`GREETING`, that value takes precedence for `foo`; the caller's environment is
+preserved.
+
 ## Exit status
 
 The command reports for itself.
