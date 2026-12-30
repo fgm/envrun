@@ -4,8 +4,10 @@ Every line must be blank, a comment starting with `#`, or `name=value`
 with a name matching `[_A-Za-z][-._A-Za-z0-9]*`.
 Values are taken literally, with surrounding spaces and tabs trimmed.
 
-Variables already present in the inherited environment
+By default, variables already present in the inherited environment
 override the ones the file defines.
+With `-clean`, the command receives only the file variables, subject to the
+[Windows exception](../README.md#running).
 
 ## It is not a shell script
 
@@ -49,7 +51,7 @@ this is a deliberate choice and not an oversight, so it needs a case rather than
 
 ## Rows envrun cannot represent
 
-Rows in the *inherited* environment that are not `name=value` are carried
+Without `-clean`, rows in the *inherited* environment that are not `name=value` are carried
 through rather than dropped or rejected, since a command run without `envrun`
 would see them. They are legal at the `execve` level, `envp` being a plain array
 the kernel does not police, and two kinds occur:

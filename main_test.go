@@ -338,7 +338,7 @@ func TestRealMainNeedsSomethingToRun(t *testing.T) {
 // the stream it reaches on a real command line is what the subprocess case below proves.
 func TestHelpWritesUsage(t *testing.T) {
 	var out bytes.Buffer
-	_, _, err := parseArgs([]string{env.AppName, "-h"}, &out, io.Discard)
+	_, err := parseArgs([]string{env.AppName, "-h"}, &out, io.Discard)
 	if !errors.Is(err, flag.ErrHelp) {
 		t.Errorf("parseArgs() error = %v, expected it to wrap flag.ErrHelp", err)
 	}
@@ -346,7 +346,8 @@ func TestHelpWritesUsage(t *testing.T) {
 	// The synopsis is the half flag cannot render, PrintDefaults knowing
 	// nothing of the operand; the flag lines are the half it does.
 	for _, want := range []string{
-		"Usage: envrun [-f file] command [argument ...]",
+		"Usage: envrun [-clean] [-f file] command [argument ...]",
+		"-clean",
 		"-f string",
 		"-help",
 	} {
@@ -534,5 +535,36 @@ func TestReportNotes(t *testing.T) {
 	reportNotes(nil)
 	if actual := buf.String(); actual != "" {
 		t.Errorf("reportNotes(nil) wrote %q, expected nothing", actual)
+	}
+}
+
+func TestCleanEnvironment(t *testing.T) {
+	exe, err := os.Executable()
+	if err != nil {
+		t.Fatal(err)
+	}
+	out := filepath.Join(t.TempDir(), "env.txt")
+	file := writeEnvFile(t, helperVar+"=dump", outVar+"="+out, "ENVRUN_VALUE=file")
+	cmd := envrunCmd(t, file, "-clean", exe)
+	cmd.Env = append(cmd.Env, "ENVRUN_VALUE=parent")
+	if runtime.GOOS != "windows" {
+		cmd.Env = append(cmd.Env, "NOEQUALS", "=novalue")
+	}
+	if output, err := cmd.CombinedOutput(); err != nil {
+		t.Fatalf("running envrun -clean: %v: %s", err, output)
+	}
+
+	data, err := os.ReadFile(out)
+	if err != nil {
+		t.Fatal(err)
+	}
+	rows := strings.Split(string(data), "\n")
+	if !slices.Contains(rows, "ENVRUN_VALUE=file") {
+		t.Error("file value did not reach the command")
+	}
+	for _, inherited := range []string{mainVar + "=1", "ENVRUN_VALUE=parent", "NOEQUALS", "=novalue"} {
+		if slices.Contains(rows, inherited) {
+			t.Errorf("command inherited %q with -clean", inherited)
+		}
 	}
 }
