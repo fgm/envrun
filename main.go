@@ -14,16 +14,21 @@ import (
 	"github.com/fgm/envrun/env"
 )
 
-// parseArgs parses the command line, returning the environment file to read and
-// the command to run.
+type options struct {
+	path    string
+	clean   bool
+	command []string
+}
+
+// parseArgs parses the command line.
 //
 // It resolves nothing and opens nothing: finding the file is env.Load's job,
 // and -f names the one candidate it is to consider.
 //
 // stdW is used by -h, errW by the error paths.
-func parseArgs(args []string, stdW, errW io.Writer) (string, []string, error) {
+func parseArgs(args []string, stdW, errW io.Writer) (options, error) {
 	if len(args) < 2 {
-		return "", nil, errors.New("need at least a command to run")
+		return options{}, errors.New("need at least a command to run")
 	}
 
 	// The set is named for the command rather than for args[0],
@@ -34,6 +39,7 @@ func parseArgs(args []string, stdW, errW io.Writer) (string, []string, error) {
 	// It reports a rejected flag and returns the error, where envrun needs the
 	// line attributed; the message survives in the error, and is written below.
 	fs.SetOutput(io.Discard)
+	clean := fs.Bool("clean", false, "Pass only the variables from the file to the command")
 	inName := fs.String("f", env.DefaultPath, "The file from which to read the environment variables")
 
 	// Declared rather than left to flag.
@@ -46,7 +52,7 @@ func parseArgs(args []string, stdW, errW io.Writer) (string, []string, error) {
 	// PrintDefaults cannot know about the command and arguments.
 	fs.Usage = func() {
 		fmt.Fprint(fs.Output(),
-			"Usage: envrun [-f file] command [argument ...]\n"+
+			"Usage: envrun [-clean] [-f file] command [argument ...]\n"+
 				"       envrun -h\n\nThe flags are:\n")
 		fs.PrintDefaults()
 	}
@@ -57,7 +63,7 @@ func parseArgs(args []string, stdW, errW io.Writer) (string, []string, error) {
 		fail(fmt.Errorf("parsing flags: %w", err))
 		fs.SetOutput(errW)
 		fs.Usage()
-		return "", nil, errReported
+		return options{}, errReported
 	}
 
 	// An exclusive flag says what envrun does instead of running a command,
@@ -70,13 +76,13 @@ func parseArgs(args []string, stdW, errW io.Writer) (string, []string, error) {
 	if *showHelp {
 		fs.SetOutput(stdW)
 		fs.Usage()
-		return "", nil, flag.ErrHelp
+		return options{}, flag.ErrHelp
 	}
 
 	if len(fs.Args()) == 0 {
-		return "", nil, errors.New("no command to run")
+		return options{}, errors.New("no command to run")
 	}
-	return *inName, fs.Args(), nil
+	return options{path: *inName, clean: *clean, command: fs.Args()}, nil
 }
 
 // errReported marks a failure whose message has already reached the caller,
@@ -164,7 +170,7 @@ func reportNotes(notes []env.Note) {
 // env.Load hands back what it saw, and this is the only party that knows the
 // output contract the README documents. See ADR-002.
 func realMain(args []string) int {
-	path, toRun, err := parseArgs(args, os.Stdout, os.Stderr)
+	opts, err := parseArgs(args, os.Stdout, os.Stderr)
 	switch {
 	// Help is not a failure: it wrote what was asked for and nothing ran.
 	case errors.Is(err, flag.ErrHelp):
@@ -176,7 +182,7 @@ func realMain(args []string) int {
 		return ExitEnvrun
 	}
 
-	res, err := env.Load(path)
+	res, err := env.Load(opts.path)
 	// Reported before the error is acted on: a Result can carry findings even
 	// where none of them is what failed.
 	reportNotes(res.Notes)
@@ -185,7 +191,13 @@ func realMain(args []string) int {
 		return ExitEnvrun
 	}
 
-	// The inherited environment wins over the file, so it is the argument.
-	inherited, opaque := env.FromEnviron(os.Environ())
-	return run(res.Env.Merge(inherited), opaque, toRun[0], toRun[1:])
+	e := res.Env
+	var opaque []string
+	if !opts.clean {
+		// The inherited environment wins over the file, so it is the argument.
+		var inherited env.Vars
+		inherited, opaque = env.FromEnviron(os.Environ())
+		e = e.Merge(inherited)
+	}
+	return run(e, opaque, opts.command[0], opts.command[1:])
 }

@@ -9,7 +9,7 @@
 The `envrun` command runs any command with default environment variables taken from a file,
 then gets out of the way.
 
-Variables already present in the environment override the ones in the file.
+By default, variables already present in the environment override the ones in the file.
 The command may have arguments, and it will be looked up in the `$PATH` if its name does not contain a `/`.
 
 Many programs, and most IDEs in their run configurations, can read a `.env` file themselves.
@@ -56,8 +56,14 @@ Verifying a download, and the full comparison, is in the
 - `envrun foo`: run `foo` with the environment defaults loaded from `.env`,
   or fail if it is missing or cannot be read.
 - `envrun -f other.env env`: run the `env` command with the defaults loaded from `other.env`.
+- `envrun -clean -f other.env env`: run `env` with only the variables from `other.env`.
 
-The file is required either way.
+Use `-clean` to check whether a command relies on something exported in your shell.
+The caller's `PATH` still locates the command itself.
+If the command needs `PATH` to find other programs, or needs `HOME`, `USER`, `TERM`
+or `TMPDIR`, set them in the file. On Windows, Go also supplies `SYSTEMROOT` if absent.
+
+The file is always required.
 A run with no defaults to add is a run that does not need `envrun`,
 so a missing file is a failure rather than a silent pass-through:
 configuration that was meant to be there is worth stopping for.

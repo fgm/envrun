@@ -3,10 +3,14 @@
 //
 // Usage:
 //
-//	envrun [-f file] command [argument ...]
+//	envrun [-clean] [-f file] command [argument ...]
 //	envrun -h
 //
 // The flags are:
+//
+//	-clean
+//		Pass only variables from the file to the command.
+//		The command itself is still found using the caller's PATH.
 //
 //	-f file
 //		Read the environment from file
@@ -19,7 +23,7 @@
 //		without reading the environment or running a command.
 //
 // The file is read, never sourced - no expansion and no execution - so a value
-// reaches the command exactly as written. Its variables are merged under the
+// reaches the command exactly as written. By default its variables are merged under the
 // inherited environment, so a name already exported wins over the file.
 //
 // On *nix envrun does not supervise the command: it becomes it, through execve,
