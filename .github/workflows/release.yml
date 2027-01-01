@@ -34,7 +34,7 @@ jobs:
     # objects.githubusercontent.com are not in StepSecurity's observed baseline,
     # which reflects a warm module cache; a cold one reaches both.
     - name: Harden the runner (Block unexpected outbound calls)
-      uses: step-security/harden-runner@aebdcf6156ab6691adf63218240e476564a1ed4c # v2.23.0
+      uses: step-security/harden-runner@2729a7c62761011636927c1fdd6ae297c79cf96c # v2.24.1
       with:
         egress-policy: block
         allowed-endpoints: >
@@ -101,7 +101,7 @@ jobs:
       artifact-metadata: write
     steps:
     - name: Harden the runner (Audit all outbound calls)
-      uses: step-security/harden-runner@aebdcf6156ab6691adf63218240e476564a1ed4c # v2.23.0
+      uses: step-security/harden-runner@2729a7c62761011636927c1fdd6ae297c79cf96c # v2.24.1
       with:
         egress-policy: audit
 
