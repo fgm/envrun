@@ -118,7 +118,9 @@ The same command identifies a downloaded binary: since Go 1.24 the `mod` line
 carries the tag it was built from, so a renamed or relocated artifact still
 says which release it is.
 
-Without a toolchain, the SBOM published beside each archive answers both questions instead.
+Without a toolchain, `bin/envrun -version` prints the version from the `mod` line
+or `(devel)` when the version is unavailable.
+The SBOM published beside each archive also lists the dependencies.
 It is generated from the binary's own build graph rather than from `go.mod`,
 so its only entries are `envrun` itself, the Go standard library and the archive:
 no third-party package appears.

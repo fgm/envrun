@@ -11,9 +11,10 @@ On \*nix there is no `envrun` left once it starts,
 so its status, including death by a signal,
 reaches the caller unchanged and untranslated.
 
-Apart from `-h`, which prints usage on standard output and exits `0`
-without reading the environment or running anything,
-`envrun` has statuses only for its own failures, before the command starts.
+`-h` prints usage and `-version` prints the embedded module version.
+Both write to standard output and exit `0` without reading the environment or running anything.
+If both flags are present, `-h` wins.
+Otherwise `envrun` has statuses only for its own failures, before the command starts.
 They follow the convention used by coreutils `env`, `timeout` and `nohup`,
 which keeps them out of the range a command is likely to use:
 
@@ -34,8 +35,7 @@ envrun failed: reading .env: open .env: no such file or directory
 
 Among `125`, `126` and `127` that line is present exactly when the status is
 `envrun`'s; where it is absent, the status belongs to the command.
-The qualifier matters because `-h` is envrun's own `0` and carries no such line:
-it did not fail, and nothing ran.
+The `0` from `-h` or `-version` belongs to envrun and carries no failure message.
 
 `envrun` starts what the operating system can start, and no more:
 a file with the execute bit but no shebang and no loadable format reports `126`,
